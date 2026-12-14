@@ -84,7 +84,7 @@ Build your own apps without dealing with complex Bluetooth protocols, or get sta
 
 Build
 ```bash
-git clone https://github.com/steam3d/MagicPodsCore.git && \
+git clone -b custom https://github.com/WENEVERLEFT/MagicPodsCore.git && \
 cd MagicPodsCore && \
 docker build -o . . && \
 chmod +x magicpodscore
@@ -106,7 +106,7 @@ Connect to the WebSocket server at `127.0.0.1:2020` to send commands and receive
 
 ### Seamless Multi-Device Switching (AirPods)
 
-For AirPods to accept multi-device connection ownership from Linux alongside another Apple device (iPhone, iPad, or Mac), configure BlueZ to advertise Apple's Bluetooth Vendor ID (`004C`) in `/etc/bluetooth/main.conf`:
+For AirPods to accept multi-device connection ownership from Linux alongside another Apple device (iPhone, iPad, or Mac), configure BlueZ to advertise Apple's Bluetooth Vendor ID (`004C`) in `/etc/bluetooth/main.conf` (see [`contrib/bluetooth/main.conf.snippet`](./contrib/bluetooth/main.conf.snippet)):
 
 ```ini
 [General]
@@ -123,27 +123,18 @@ Keep your AirPods connected to both your Apple device and Linux: starting audio 
 
 ### WirePlumber: Hardware Volume & Stem Swipe
 
-To enable AVRCP hardware/absolute volume sync and keep AirPods stem volume swipes working even when no media player is active, create `~/.config/wireplumber/wireplumber.conf.d/51-airpods-avrcp.conf`:
+To enable AVRCP hardware/absolute volume sync and keep AirPods stem volume swipes working even when no media player is active, install [`contrib/wireplumber/51-airpods-avrcp.conf`](./contrib/wireplumber/51-airpods-avrcp.conf):
 
-```conf
-monitor.bluez.properties = {
-  bluez5.dummy-avrcp-player = true
-  bluez5.enable-hw-volume = true
-}
+```bash
+install -Dm644 contrib/wireplumber/51-airpods-avrcp.conf ~/.config/wireplumber/wireplumber.conf.d/51-airpods-avrcp.conf
 ```
 
 ### WirePlumber: Prevent Automatic HFP/HSP Switching (Optional)
 
-If you use MagicPods HD Microphone (or a separate mic) and want to stop apps from automatically dropping your AirPods out of A2DP into low-quality HFP/HSP headset mode, create `/etc/wireplumber/wireplumber.conf.d/51-mitigate-annoying-profile-switch.conf` (or place it under `~/.config/wireplumber/wireplumber.conf.d/`):
+If you use MagicPods HD Microphone (or a separate mic) and want to stop apps from automatically dropping your AirPods out of A2DP into low-quality HFP/HSP headset mode, install [`contrib/wireplumber/51-mitigate-annoying-profile-switch.conf`](./contrib/wireplumber/51-mitigate-annoying-profile-switch.conf):
 
-```conf
-wireplumber.settings = {
-  bluetooth.autoswitch-to-headset-profile = false
-}
-
-monitor.bluez.properties = {
-  bluez5.roles = [ a2dp_sink a2dp_source ]
-}
+```bash
+install -Dm644 contrib/wireplumber/51-mitigate-annoying-profile-switch.conf ~/.config/wireplumber/wireplumber.conf.d/51-mitigate-annoying-profile-switch.conf
 ```
 
 Restart WirePlumber after adding or editing WirePlumber configs:
@@ -154,25 +145,11 @@ systemctl --user restart wireplumber
 
 ### Run as a User Systemd Service
 
-Install the built binary to `~/.local/bin/magicpodscore` and create `~/.config/systemd/user/magicpodscore.service`:
-
-```ini
-[Unit]
-Description=MagicPods Core Bluetooth Daemon
-After=bluetooth.target
-
-[Service]
-ExecStart=%h/.local/bin/magicpodscore
-Restart=on-failure
-RestartSec=3
-
-[Install]
-WantedBy=default.target
-```
-
-Enable and start it:
+Install the built binary and [`contrib/systemd/magicpodscore.service`](./contrib/systemd/magicpodscore.service):
 
 ```bash
+install -Dm755 magicpodscore ~/.local/bin/magicpodscore
+install -Dm644 contrib/systemd/magicpodscore.service ~/.config/systemd/user/magicpodscore.service
 systemctl --user daemon-reload
 systemctl --user enable --now magicpodscore.service
 ```
