@@ -101,7 +101,7 @@ Connect to the WebSocket server at `127.0.0.1:2020` to send commands and receive
 
 ### Changes Compared to Upstream (`2.0.14`)
 
-- **Automatic AAP connection ownership (`OwnsConnection = 0x06`):** Adds `AapSetOwnsConnection` and subscribes to PulseAudio/PipeWire sink state changes (`bluez_output.*` and `bluez_sink.*`) alongside card profile changes so `MagicPodsCore` automatically claims AirPods connection ownership when Linux starts audio playback or activates the Bluetooth audio profile, and resets tracking when ownership is released (`0x00`) or disconnected.
+- **Opt-in AAP connection ownership (`AapOwnsConnectionCapability` / `OwnsConnection = 0x06`):** Exposes the `ownConnection` capability (per-device `own_connection` setting, disabled by default) on supported H1/H2 Apple and Beats models when `/etc/bluetooth/main.conf` configures `DeviceID = bluetooth:004C:`. When enabled, `MagicPodsCore` subscribes to PulseAudio/PipeWire sink state changes (`bluez_output.*` and `bluez_sink.*`) and card profile changes to claim connection ownership when Linux starts audio playback or activates the Bluetooth audio profile, and resets tracking when ownership is released (`0x00`) or disconnected.
 - **Immediate Ear Detection capability availability:** Decouples `earDetection` availability from waiting for the first ear-state packet so ear detection settings are exposed immediately when the AAP client connects, while still tracking the first received state cleanly across reconnects.
 
 ### Seamless Multi-Device Switching (AirPods)
