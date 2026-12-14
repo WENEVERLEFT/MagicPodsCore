@@ -97,11 +97,16 @@ Run
 
 Connect to the WebSocket server at `127.0.0.1:2020` to send commands and receive events.
 
-## Seamless Multi-Device Switching (AirPods)
+## Fork Changes & Linux AirPods Setup
 
-MagicPodsCore automatically claims AAP connection ownership (`OwnsConnection`) when Linux starts playing audio to your AirPods or activates their Bluetooth audio profile, allowing audio to switch seamlessly between Linux and another Apple device (such as an iPhone, iPad, or Mac).
+### Changes Compared to Upstream (`2.0.14`)
 
-For AirPods to accept multi-device connection ownership from Linux, configure BlueZ to advertise Apple's Bluetooth Vendor ID (`004C`) in `/etc/bluetooth/main.conf`:
+- **Automatic AAP connection ownership (`OwnsConnection = 0x06`):** Adds `AapSetOwnsConnection` and subscribes to PulseAudio/PipeWire sink state changes (`bluez_output.*` and `bluez_sink.*`) alongside card profile changes so `MagicPodsCore` automatically claims AirPods connection ownership when Linux starts audio playback or activates the Bluetooth audio profile, and resets tracking when ownership is released (`0x00`) or disconnected.
+- **Immediate Ear Detection capability availability:** Decouples `earDetection` availability from waiting for the first ear-state packet so ear detection settings are exposed immediately when the AAP client connects, while still tracking the first received state cleanly across reconnects.
+
+### Seamless Multi-Device Switching (AirPods)
+
+For AirPods to accept multi-device connection ownership from Linux alongside another Apple device (iPhone, iPad, or Mac), configure BlueZ to advertise Apple's Bluetooth Vendor ID (`004C`) in `/etc/bluetooth/main.conf`:
 
 ```ini
 [General]
@@ -114,7 +119,63 @@ Then restart Bluetooth (and re-pair your AirPods if they were paired before addi
 sudo systemctl restart bluetooth
 ```
 
-- Keep your AirPods connected to both your Apple device and Linux: starting audio playback on Linux automatically claims audio focus, and playing audio on your Apple device smoothly takes it back.
+Keep your AirPods connected to both your Apple device and Linux: starting audio playback on Linux automatically claims audio focus, and playing audio on your Apple device smoothly takes it back.
+
+### WirePlumber: Hardware Volume & Stem Swipe
+
+To enable AVRCP hardware/absolute volume sync and keep AirPods stem volume swipes working even when no media player is active, create `~/.config/wireplumber/wireplumber.conf.d/51-airpods-avrcp.conf`:
+
+```conf
+monitor.bluez.properties = {
+  bluez5.dummy-avrcp-player = true
+  bluez5.enable-hw-volume = true
+}
+```
+
+### WirePlumber: Prevent Automatic HFP/HSP Switching (Optional)
+
+If you use MagicPods HD Microphone (or a separate mic) and want to stop apps from automatically dropping your AirPods out of A2DP into low-quality HFP/HSP headset mode, create `/etc/wireplumber/wireplumber.conf.d/51-mitigate-annoying-profile-switch.conf` (or place it under `~/.config/wireplumber/wireplumber.conf.d/`):
+
+```conf
+wireplumber.settings = {
+  bluetooth.autoswitch-to-headset-profile = false
+}
+
+monitor.bluez.properties = {
+  bluez5.roles = [ a2dp_sink a2dp_source ]
+}
+```
+
+Restart WirePlumber after adding or editing WirePlumber configs:
+
+```bash
+systemctl --user restart wireplumber
+```
+
+### Run as a User Systemd Service
+
+Install the built binary to `~/.local/bin/magicpodscore` and create `~/.config/systemd/user/magicpodscore.service`:
+
+```ini
+[Unit]
+Description=MagicPods Core Bluetooth Daemon
+After=bluetooth.target
+
+[Service]
+ExecStart=%h/.local/bin/magicpodscore
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
+```
+
+Enable and start it:
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now magicpodscore.service
+```
 
 ## API Reference
 
